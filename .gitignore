@@ -28,14 +28,3 @@ worker-configuration.d.ts
 
 *storybook.log
 storybook-static
-
-# Per-task scratch space (blog post drafts, planning notes, anything
-# the agent wants to write without committing). The compiled form
-# (the PR description) is what persists. Handoff is the
-# tool for resuming work across machines.
-agent-notes/
-
-# Per-task working context (slice-briefs, kickoff follow-up notes). The
-# draft PR body carries the durable copy; the worktree copy dies with the
-# worktree (.claude/skills/task/brief.md, "Where it lives").
-tmp/
