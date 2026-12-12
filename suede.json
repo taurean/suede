@@ -1,0 +1,34 @@
+{
+	"project": "suede",
+	"protected_branches": ["main"],
+	"commands": {
+		"lint_file": "node_modules/.bin/prettier --check {file} && node_modules/.bin/eslint {file}",
+		"lint_all": "node_modules/.bin/wrangler types && node_modules/.bin/svelte-kit sync && node_modules/.bin/svelte-check --tsconfig ./tsconfig.json && node_modules/.bin/prettier --check . && node_modules/.bin/eslint .",
+		"test_scoped": "node_modules/.bin/vitest related --run --passWithNoTests --project server {files}",
+		"test_all": "node_modules/.bin/vitest run --project server --passWithNoTests && if [ \"${GITHUB_ACTIONS:-}\" = true ]; then node_modules/.bin/vitest run --project client; fi",
+		"build": "node_modules/.bin/wrangler types && node_modules/.bin/vite build"
+	},
+	"lint_globs": ["*.ts", "*.js", "*.svelte"],
+	"marker_ignore": [".suede/checks.py"],
+	"high_risk_paths": [
+		"wrangler.jsonc",
+		"drizzle.config.ts",
+		"drizzle/**",
+		"scripts/**",
+		"src/lib/server/db/**",
+		"src/hooks.server.ts",
+		"vite.config.ts",
+		"package.json",
+		"pnpm-lock.yaml",
+		"pnpm-workspace.yaml",
+		".npmrc",
+		".env.example",
+		"static/_headers",
+		"static/_redirects",
+		"CLAUDE.md"
+	],
+	"auto_merge_paths": ["*.md", "docs/**"],
+	"allowed_hosts": [],
+	"ci_trusted": false,
+	"cloud": false
+}

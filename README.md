@@ -2,130 +2,65 @@
 
 # Suede
 
-A SvelteKit starter template with an agentic development process baked in.
-
-Suede is two layers in one repo:
-
-1. **A runtime stack** — SvelteKit on Cloudflare Pages + Workers, D1 + Drizzle for data, Vitest + Playwright for tests, Storybook for component states, suede-css + Bits UI for the design layer.
-2. **A process layer** — a constant concept-to-merge pipeline, in-repo skills and subagents, and clear boundaries between what humans author and what agents author.
-
-You don't build _in_ suede so much as you fork it: `pnpm create suede <name>` creates the project, `/suede-kickoff` tailors it, and the new project inherits both layers with the details tailored to it.
-
-[`CLAUDE.md`](CLAUDE.md) is the canonical rulebook. Claude Code loads it as the project instruction file, and it is the source of truth wherever this README summarizes. When the two disagree, CLAUDE.md wins.
+A SvelteKit starter for full-stack apps on Cloudflare.
 
 ## Stack
 
 | Concern         | Choice                                                                           |
 | --------------- | -------------------------------------------------------------------------------- |
 | Framework       | SvelteKit (Svelte 5)                                                             |
-| Hosting         | Cloudflare Pages + Workers (`wrangler`)                                          |
-| Database        | Cloudflare D1 via Drizzle ORM                                                    |
-| Tests           | Vitest (+ Playwright browser tests)                                              |
-| Component dev   | Storybook                                                                        |
-| UI primitives   | Bits UI + [@taurean/suede-css](https://www.npmjs.com/package/@taurean/suede-css) |
-| Package manager | pnpm                                                                             |
-
-Every piece is a default, not a mandate — keep/rip decisions are made per fork during kickoff (see below).
+| Hosting         | Cloudflare Workers, through `@sveltejs/adapter-cloudflare` and `wrangler`        |
+| Database        | Cloudflare D1 through Drizzle ORM                                                |
+| Tests           | Vitest: browser tests in headless Chromium through Playwright                    |
+| Styling and UI  | [@taurean/suede-css](https://www.npmjs.com/package/@taurean/suede-css) + Bits UI |
+| Package manager | pnpm 10.6.0                                                                      |
 
 ## Getting started
 
 ```bash
 pnpm install
-cp .env.example .env   # fill in Cloudflare D1 credentials if using the DB
-pnpm dev               # start the dev server
+pnpm dev
 ```
 
-Day-to-day scripts:
+The dev server prints its URL, `http://localhost:5173` by default.
 
-| Command                                                     | What it does                                                                        |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `pnpm dev`                                                  | Vite dev server                                                                     |
-| `pnpm build`                                                | Production build (regenerates wrangler types first)                                 |
-| `pnpm preview`                                              | Run the built Worker locally via wrangler                                           |
-| `pnpm check`                                                | Type-check (svelte-check + wrangler types)                                          |
-| `pnpm lint`                                                 | Prettier check + ESLint                                                             |
-| `pnpm format`                                               | Prettier write                                                                      |
-| `pnpm test`                                                 | Vitest, single run                                                                  |
-| `pnpm storybook`                                            | Storybook dev server on port 6006                                                   |
-| `pnpm db:push` / `db:generate` / `db:migrate` / `db:studio` | Drizzle workflows against D1 (each verifies `.env` first via `scripts/db-check.js`) |
+## Commands
 
-The quality gate before any task is called done: `pnpm check`, `pnpm lint`, `pnpm test` if tests changed, and `/verify` — with command + result captured as evidence in the PR description.
+| Command            | What it does                                                    |
+| ------------------ | --------------------------------------------------------------- |
+| `pnpm dev`         | Vite dev server                                                 |
+| `pnpm build`       | Generate Worker types, then build to `.svelte-kit/cloudflare/`  |
+| `pnpm preview`     | Serve the built Worker locally with `wrangler dev` on port 4173 |
+| `pnpm check`       | Generate Worker types, then type-check with `svelte-check`      |
+| `pnpm lint`        | Prettier check, then ESLint                                     |
+| `pnpm format`      | Prettier write                                                  |
+| `pnpm test`        | Vitest, single run                                              |
+| `pnpm gen`         | Generate `worker-configuration.d.ts` from `wrangler.jsonc`      |
+| `pnpm db:check`    | Check that the D1 variables in `.env` are set                   |
+| `pnpm db:push`     | Push the Drizzle schema to D1                                   |
+| `pnpm db:generate` | Generate SQL migrations from the schema                         |
+| `pnpm db:migrate`  | Apply migrations to D1                                          |
+| `pnpm db:studio`   | Open Drizzle Studio                                             |
 
-## Starting a new project from suede
+`worker-configuration.d.ts` is generated and gitignored. `build` and `check` create it; run
+`pnpm gen` before anything else that type-checks.
 
-Suede is a template you duplicate, not a dependency you install. The flow:
+## D1 setup
 
-1. **Run [`pnpm create suede <name>`](https://github.com/taurean/create-suede).** It asks for a one-line purpose and a first version, then creates `~/Developer/<name>/main` from the latest suede release: template files only (no suede history or `node_modules`), a fresh git repo on `main`, `package.json` carrying the name, version, description, and `"suede": { "from": "<tag>" }`, dependencies installed, one bootstrap commit, and the `chore/suede-kickoff` branch checked out. It can also create the GitHub repo.
-2. **Run `/suede-kickoff`** in Claude Code, inside the new directory. The [skill](.claude/skills/suede-kickoff/SKILL.md) walks through:
-   - **Grilling session** — a one-question-at-a-time interview in two threads. **Thread A** captures what the CLI didn't ask about the project: primary user, project shape, anything load-bearing. **Thread B** captures process-layer tailoring: which stack pieces to keep or rip (Cloudflare, D1, Storybook, SvelteKit itself, …), version scheme (chronver vs semver), commit-type vocabulary, pipeline compression, and which skills apply.
-   - **Capture the follow-up** — a draft PR on `chore/suede-kickoff` listing the edits to `CLAUDE.md`, `.claude/skills/`, configs, and this README, plus the project records to generate once those land. The kickoff skill deletes itself at the end of that task — it's consumed once.
+The template has no database yet. To add one:
 
-`~/Developer/<name>/` holds the project's checkouts: `main/` is the primary one, and task worktrees go beside it (`../<type>-<slug>`).
+1. Create a D1 database with `wrangler d1 create <name>`, and add the binding it prints to
+   `wrangler.jsonc`.
+2. Copy `.env.example` to `.env` and fill in `CLOUDFLARE_ACCOUNT_ID`,
+   `CLOUDFLARE_DATABASE_ID` and `CLOUDFLARE_D1_TOKEN`. The token needs D1 edit permission.
+3. Write the schema in `src/lib/server/db/schema.ts`, the path `drizzle.config.ts` reads.
+4. Run `pnpm db:push`, or `pnpm db:generate` and then `pnpm db:migrate`.
 
-The grill produces a plan; the follow-up branch produces the diff. No code is written during the interview.
+Every `db:*` script except `db:studio` runs `scripts/db-check.js` first, which names any
+missing variable and exits before Drizzle runs.
 
-Suede ships no `SYSTEMS_MAP.md`, `CONTEXT.md`, or `.claude/skills/task/testing.md` — those describe a specific project, so each fork generates its own during the kickoff follow-up and commits them.
+## Tests
 
-Downstream forks can always trace their lineage: `package.json#suede.from` holds the suede tag they branched from.
-
-## Working with Claude Code
-
-Suede is built to be driven through Claude Code. The contract:
-
-- **CLAUDE.md is always loaded.** It defines the stack, the git workflow, the pipeline, and the guardrails. Skills live in `.claude/skills/`.
-- **Authoring boundaries.** Humans own the design contract: design-token values, the visual contract, and whether a new UI primitive exists at all. Agents author markup, scoped CSS, and all TypeScript within that contract — through suede-css tokens and Bits UI primitives, never by redefining tokens locally.
-- **Storybook discipline.** A change to a UI primitive in `src/lib/components/` is incomplete without a story update in the same commit — stories are the agent-owned record of the human-owned visual contract.
-- **The human merges.** Agents may branch, commit (with a co-author trailer crediting assistance), push branches, and apply tags — but never merge to `main` or push to it directly. Every task lands through a PR the human reviews.
-- **Everything is recorded.** Closed issues and merged PRs are the durable record of what shipped.
-
-## From concept to merge
-
-Every task moves through the same pipeline. The _process_ is constant across all suede forks; the _details_ (branch convention, version scheme) are tailored at kickoff. Stages compress for small tasks, but the shape stays.
-
-1. **Concept** — a problem exists: in conversation, an issue, or a bug report.
-2. **Align** (`/task` step 1) — a short back-and-forth, one question at a time, on goal, boundary, reversibility, and review posture.
-3. **Cut plan** (`/project-plan`) — only for work too big for one PR: agree on the few independently-mergeable cuts, publish one plan issue with the cut checklist. Single-PR tasks skip straight to build.
-4. **Build** (`/task`) — prep (sibling worktree, systems map, brief, draft PR), then vertical slices with one story-derived test per user story.
-5. **Verify** (`/verify`) — the app observed doing the thing, not just a green suite.
-6. **Review** (`/review`) — four-axis review (Standards, Spec, Discipline, Legibility) in parallel subagents, before merge.
-7. **Release** (CLAUDE.md "Releases") — chronver bump as the final commit on the branch; human merges and tags.
-
-`engineering-discipline`, `poke-holes`, and `systems-map` are personal skills the pipeline depends on; they are not in this repo. Install each from [selvage](https://github.com/taurean/selvage/tree/main/dot_claude/exact_skills) by copying its folder into `~/.claude/skills/<name>/`. The subagents the pipeline dispatches (`standards-reviewer`, `spec-reviewer`, `discipline-reviewer`, `legibility-reviewer`, `story-test-writer`) ship in `.claude/agents/`.
-
-### The shape of a single task
-
-1. **Start** — branch `<type>/<slug>` from the latest `origin/main` (never from an in-flight branch) in a sibling worktree (`git worktree add ../<type>-<slug> -b <type>/<slug> origin/main`). If requirements are fuzzy, align on the goal before touching code.
-2. **During** — honour authoring boundaries, commit as `<type>(<scope>): <subject>` in present-tense imperative.
-3. **End** — run the quality gate, bump the version (`chore(release): cut <version>` as the final commit), hand back. The human reviews the PR, merges, and the merge commit gets tagged on `main`.
-
-Branch types and commit types share one vocabulary — the conventional-commits 1.0.0 list (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `build`, `ci`, `perf`, `style`), enumerated in CLAUDE.md.
-
-## Tools
-
-### In-repo skills (`.claude/skills/`)
-
-| Skill                       | Purpose                                                                                            |
-| --------------------------- | -------------------------------------------------------------------------------------------------- |
-| `task`                      | The task spine: alignment, prep, build, verify, review, closeout. `brief.md` owns the brief format |
-| `project-plan`              | Cut plan for multi-PR work, published as one plan issue                                            |
-| `review`                    | Four-axis review (Standards, Spec, Discipline, Legibility) in parallel subagents                   |
-| `writing-css`               | CSS and component markup in suede-css + Bits UI; loads on `.svelte` and CSS files                  |
-| `product-design-typography` | How type carries hierarchy in product UI                                                           |
-| `product-design-color`      | How much strong colour product UI uses, and what for                                               |
-| `product-design-elevation`  | When a surface in product UI is raised, and how far                                                |
-| `design-type-rhythm`        | How text sizes, line heights and text spacing relate on any page                                   |
-| `design-page-layout`        | How a page takes up the viewport and adapts across widths                                          |
-| `design-self-critique`      | How to build a large page and check visual work, with a convention audit                           |
-| `design-point-of-view`      | How a page gets an idea and character, not only correctness                                        |
-| `design-from-references`    | What to take from a prototype, inspiration images or brand material                                |
-| `suede-kickoff`             | One-shot tailoring of a project created by `pnpm create suede` (see above)                         |
-| `orient`                    | Visual page of the current work unit (diagrams, schemas, endpoints, decisions) in `tmp/`           |
-
-## Git workflow and releases
-
-- Branch from `main`, always. Every task is reviewed in a PR; the human is the only one who merges.
-- The human is commit author; agent-made commits carry a co-author trailer.
-- **chronver** by default (`YYYY.M.D[.N]`, no leading zeros): every release branch ships its own version bump as its final commit, the merge commit on `main` is tagged with the bare version string and pushed with `--follow-tags`, and `git log <prev>..<new>` is the changelog — no `CHANGELOG.md`. Libraries with dependents pick semver when the project is created.
-- Default tracker is GitHub Issues.
-
-Full details: CLAUDE.md "Git workflow", "Task flow", and "Releases".
+Component tests are `*.svelte.test.ts` files beside their component, and run in headless
+Chromium. Install it once with `node_modules/.bin/playwright install chromium`. Other
+`*.test.ts` files run in Node.

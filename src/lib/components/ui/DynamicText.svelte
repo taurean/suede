@@ -1,8 +1,12 @@
 <!--
 @component
 Animates its text letter by letter whenever the `text` prop changes. Wrap it
-in an element that carries the styles; see the UI/DynamicText docs in
-Storybook for what styling applies.
+in an element that carries the styles: font, size, weight, colour,
+letter-spacing, and any background, border or padding. The span pads 0.5em
+and cancels it with a negative margin so blurred letters aren't clipped, so a
+box drawn on the span itself would extend past the text. Each letter is its
+own inline-block, so underline, strikethrough, gradient text, kerning between
+letters, wrapping and truncation don't apply.
 -->
 
 <script lang="ts">
