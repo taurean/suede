@@ -28,3 +28,6 @@ worker-configuration.d.ts
 
 # Suede worktrees
 .claude/worktrees/
+
+# Report the suede-ci secret scan writes to the checkout root before lint_all runs
+/results.sarif
