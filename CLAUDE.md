@@ -19,8 +19,8 @@
   `GITHUB_ACTIONS=true`. CI is where component tests pass or fail.
 - Other `*.test.ts` files run in the `server` project. It has no tests yet, which is why
   its commands pass `--passWithNoTests`.
-- Vitest in a worktree under `.claude/worktrees/` fails with `Tsconfig not found` when the
-  main checkout has no `node_modules`: rolldown reads the main checkout's `tsconfig.json`,
+- `vite dev` and Vitest in a worktree under `.claude/worktrees/` fail with `Tsconfig not found`
+  when the main checkout has no `node_modules`: rolldown reads the main checkout's `tsconfig.json`,
   whose `$app/tsconfig` only exists after `svelte-kit sync` there. `pnpm install` in the main
   checkout runs that sync through `prepare`.
 
