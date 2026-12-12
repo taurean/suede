@@ -5,9 +5,8 @@
 - Run tools as `node_modules/.bin/<tool>`, the form `suede.json` and CI use, so a local run
   matches theirs.
 - `pnpm install`, `add` and `remove` in a worktree need
-  `--config.offline=true --config.store-dir=<store>`, the store the copy came from
-  (`pnpm store path` in the main checkout). Without them pnpm fails with
-  `ERR_PNPM_UNEXPECTED_STORE`.
+  `--config.offline=true --config.store-dir=<store>`, where `<store>` is the `storeDir` line
+  of `node_modules/.modules.yaml`. Without them pnpm fails with `ERR_PNPM_UNEXPECTED_STORE`.
 - Run `node_modules/.bin/wrangler types` before `svelte-check` or `vite build`. It writes
   the gitignored `worker-configuration.d.ts`, which `tsconfig.json` lists in `types`.
 - `db:*` scripts need `.env`, copied from `.env.example` and filled with Cloudflare D1
