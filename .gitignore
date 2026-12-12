@@ -25,6 +25,3 @@ vite.config.ts.timestamp-*
 # Cloudflare / Wrangler (generated)
 worker-configuration.d.ts
 .wrangler
-
-*storybook.log
-storybook-static
