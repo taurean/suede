@@ -25,3 +25,6 @@ vite.config.ts.timestamp-*
 # Cloudflare / Wrangler (generated)
 worker-configuration.d.ts
 .wrangler
+
+# Suede worktrees
+.claude/worktrees/
