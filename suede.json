@@ -29,6 +29,7 @@
 	],
 	"auto_merge_paths": ["*.md", "docs/**"],
 	"allowed_hosts": [],
-	"ci_trusted": false,
+	"ci_trusted": true,
+	"standard_automerge_since": "2026-12-17",
 	"cloud": false
 }
