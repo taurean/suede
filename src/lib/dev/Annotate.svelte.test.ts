@@ -100,7 +100,7 @@ describe('annotate tool', () => {
 		const hydrated = hydrate(AnnotateFixture, { target: container, props: { onaction } });
 
 		await toggle().click();
-		for (const selector of ['.fixture-button', 'a', 'form', 'form button', 'section']) {
+		for (const selector of ['.fixture-button', 'a', 'form', 'form button', 'button:disabled']) {
 			await annotate(container.querySelector(selector)!, selector);
 		}
 		await copy().click();
@@ -115,7 +115,7 @@ describe('annotate tool', () => {
 			`- Source: \`${FIXTURE}:13:2\``,
 			`- Source: \`${FIXTURE}:14:2\``,
 			`- Source: \`${FIXTURE}:20:3\``,
-			`- Source: \`${FIXTURE}:24:2\``
+			`- Source: \`${FIXTURE}:22:2\``
 		]);
 	});
 
