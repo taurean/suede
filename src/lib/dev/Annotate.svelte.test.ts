@@ -77,6 +77,7 @@ describe('annotate tool', () => {
 		expect(markdown).toContain(
 			`## 2. say more\n- Element: \`<p>\` "A paragraph."\n- Source: \`${FIXTURE}:11:2\``
 		);
+		expect(markdown.split(`- Route: \`${location.pathname}\``)).toHaveLength(3);
 	});
 
 	it('gives a component element its own source and where the page uses it', async () => {

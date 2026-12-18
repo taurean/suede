@@ -1,9 +1,13 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { SourceMap } from 'node:module';
+import { dirname, join } from 'node:path';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
-import { describe, expect, it } from 'vitest';
+import { createServer } from 'vite';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import AnnotateFixture from './AnnotateFixture.svelte';
-import { restoreUsageColumns, stampSource } from './source-plugin';
+import { annotateSource, restoreUsageColumns, stampSource } from './source-plugin';
 
 const FILE = 'src/routes/+page.svelte';
 
@@ -112,5 +116,42 @@ describe('annotateSource', () => {
 
 		expect(body).toContain('<h1 data-source="src/lib/dev/AnnotateFixture.svelte:10:2">');
 		await expect(body).toMatchFileSnapshot('./annotate-fixture.ssr.txt');
+	});
+
+	it('hot reloads an edit that only moves an element, with its new line', async () => {
+		// Inside the project, so that the page can import Svelte.
+		mkdirSync('.svelte-kit', { recursive: true });
+		const root = mkdtempSync(join(process.cwd(), '.svelte-kit/annotate-'));
+		onTestFinished(() => rmSync(root, { recursive: true }));
+		const url = '/src/lib/dev/Page.svelte';
+		const file = join(root, url);
+		mkdirSync(dirname(file), { recursive: true });
+		writeFileSync(file, '<h1>Title</h1>\n');
+
+		const server = await createServer({
+			root,
+			configFile: false,
+			logLevel: 'silent',
+			plugins: [annotateSource(), svelte({ configFile: false })],
+			server: { middlewareMode: true, ws: false, watch: null }
+		});
+		onTestFinished(() => server.close());
+		const { client } = server.environments;
+		const send = vi.spyOn(client.hot, 'send');
+		const served = async () => (await client.transformRequest(url))?.code;
+		expect(await served()).toContain('data-source="src/lib/dev/Page.svelte:1:1"');
+
+		writeFileSync(file, '\n\n<h1>Title</h1>\n');
+		server.watcher.emit('change', file);
+
+		await vi.waitFor(() =>
+			expect(send).toHaveBeenCalledWith(
+				expect.objectContaining({
+					type: 'update',
+					updates: [expect.objectContaining({ path: url })]
+				})
+			)
+		);
+		expect(await served()).toContain('data-source="src/lib/dev/Page.svelte:3:1"');
 	});
 });
