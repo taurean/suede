@@ -81,13 +81,13 @@ describe('annotate tool', () => {
 	it('gives a component element its own source and where the page uses it', async () => {
 		const writeText = stubClipboard();
 		await toggle().click();
-		await annotate(element('.suede-button'), 'quieter');
+		await annotate(element('.fixture-button'), 'quieter');
 		await copy().click();
 
 		await expect
 			.poll(() => writeText.mock.calls[0]?.[0])
 			.toContain(
-				`- Source: \`src/lib/components/ui/SuedeButton.svelte:15:1\`\n- Used in: \`<SuedeButton>\` at \`${FIXTURE}:12:2\``
+				`- Source: \`src/lib/dev/AnnotateFixtureButton.svelte:7:1\`\n- Used in: \`<AnnotateFixtureButton>\` at \`${FIXTURE}:12:2\``
 			);
 		expect(writeText.mock.calls[0][0]).not.toMatch(/svelte-[a-z0-9]+`/);
 	});
@@ -118,7 +118,7 @@ describe('annotate tool', () => {
 
 		await toggle().click();
 		await userEvent.click(element('form button'));
-		await userEvent.click(element('main > .suede-button'));
+		await userEvent.click(element('main > .fixture-button'));
 		expect(onaction.mock.calls).toEqual([['submit'], ['button']]);
 	});
 

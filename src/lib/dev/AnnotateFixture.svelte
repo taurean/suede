@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SuedeButton from '#lib/components/ui/SuedeButton.svelte';
+	import AnnotateFixtureButton from './AnnotateFixtureButton.svelte';
 
 	const { onaction }: { onaction: (name: string) => void } = $props();
 
@@ -9,7 +9,7 @@
 <main>
 	<h1>Fixture page</h1>
 	<p>A paragraph.</p>
-	<SuedeButton onclick={() => onaction('button')}>Save</SuedeButton>
+	<AnnotateFixtureButton onclick={() => onaction('button')}>Save</AnnotateFixtureButton>
 	<a href="#elsewhere" onclick={() => onaction('link')}>Elsewhere</a>
 	<form
 		onsubmit={(event) => {
