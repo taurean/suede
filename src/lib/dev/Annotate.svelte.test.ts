@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, hydrate, unmount } from 'svelte';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import Layout from '../../routes/+layout.svelte';
 import AnnotateFixture from './AnnotateFixture.svelte';
+import serverRendered from './annotate-fixture.ssr.txt?raw';
 import { mountAnnotate } from './mount';
 
 const SHORTCUT = '{Alt>}{Shift>}{KeyA}{/Shift}{/Alt}';
@@ -90,6 +91,32 @@ describe('annotate tool', () => {
 				`- Source: \`src/lib/dev/AnnotateFixtureButton.svelte:7:1\`\n- Used in: \`<AnnotateFixtureButton>\` at \`${FIXTURE}:12:2\``
 			);
 		expect(writeText.mock.calls[0][0]).not.toMatch(/svelte-[a-z0-9]+`/);
+	});
+
+	it('gives the right lines on a server-rendered page to elements that follow a component', async () => {
+		const writeText = stubClipboard();
+		const container = document.body.appendChild(document.createElement('div'));
+		container.innerHTML = serverRendered;
+		const hydrated = hydrate(AnnotateFixture, { target: container, props: { onaction } });
+
+		await toggle().click();
+		for (const selector of ['.fixture-button', 'a', 'form', 'form button', 'section']) {
+			await annotate(container.querySelector(selector)!, selector);
+		}
+		await copy().click();
+		await expect.element(page.getByRole('status')).toHaveTextContent('Copied 5 notes');
+		await unmount(hydrated);
+		container.remove();
+
+		const locations = writeText.mock.calls[0][0].match(/^- (Source|Used in|Inside): .*/gm);
+		expect(locations).toEqual([
+			'- Source: `src/lib/dev/AnnotateFixtureButton.svelte:7:1`',
+			`- Used in: \`<AnnotateFixtureButton>\` at \`${FIXTURE}:12:2\``,
+			`- Source: \`${FIXTURE}:13:2\``,
+			`- Source: \`${FIXTURE}:14:2\``,
+			`- Source: \`${FIXTURE}:20:3\``,
+			`- Source: \`${FIXTURE}:24:2\``
+		]);
 	});
 
 	it('gives {@html} content its text, a matching selector and the ancestor it is inside', async () => {

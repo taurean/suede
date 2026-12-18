@@ -3,8 +3,8 @@ export type Location = { file: string; line: number; column: number };
 export type Usage = Location & { component: string };
 
 /**
- * `inside` is the nearest located ancestor, for an element Svelte did not render itself,
- * such as one from `{@html}`.
+ * `source` is known for elements in the project's own files. `inside` is the nearest located
+ * ancestor, for an element with neither of the others, such as one from `{@html}`.
  */
 export type Places = { source?: Location; usedIn: Usage[]; inside?: Location };
 
@@ -12,47 +12,63 @@ export type ElementDetails = Places & { tag: string; text: string; selector: str
 
 export type Note = ElementDetails & { note: string; route: string };
 
-/** Undocumented, and set by Svelte in dev only. Nothing outside `locate` reads it. */
+/**
+ * Undocumented, and set by Svelte in dev only. Nothing outside `locate` reads it.
+ *
+ * On a server-rendered page, an element that follows a component may have none, or have what
+ * was meant for a later element, written in the same file or in one that uses it. So `loc` is
+ * no location to print, but `parent` is right for any element in `loc.file`.
+ */
 type SvelteMeta = { loc: Location; parent: SvelteBlock | null };
 
 type SvelteBlock = Location & { type: string; componentTag?: string; parent: SvelteBlock | null };
 
 const MAX_TEXT_LENGTH = 80;
 
+/** What the plugin in `source-plugin.ts` writes. */
+const SOURCE_STAMP = /^(src\/.+\.svelte):(\d+):(\d+)$/;
+
 function isLibraryFile(file: string): boolean {
 	return file.split('/').includes('node_modules');
 }
 
-/** Svelte counts columns from 0, editors from 1. */
-function toLocation({ file, line, column }: Location): Location {
-	return { file, line, column: column + 1 };
+function stampedLocation(element: Element): Location | undefined {
+	const stamp = SOURCE_STAMP.exec(element.getAttribute('data-source') ?? '');
+	return stamp ? { file: stamp[1], line: Number(stamp[2]), column: Number(stamp[3]) } : undefined;
 }
 
 function projectUsages(meta: SvelteMeta): Usage[] {
 	const usages: Usage[] = [];
 	for (let block = meta.parent; block; block = block.parent) {
 		if (block.type === 'component' && block.componentTag && !isLibraryFile(block.file)) {
-			usages.push({ component: block.componentTag, ...toLocation(block) });
+			const { componentTag: component, file, line, column } = block;
+			// Svelte counts columns from 0, editors from 1.
+			usages.push({ component, file, line, column: column + 1 });
 		}
 	}
 	return usages;
 }
 
 export function locate(element: Element): Places {
+	const source = stampedLocation(element);
 	const meta = (element as { __svelte_meta?: SvelteMeta | null }).__svelte_meta;
-	if (meta) return { source: toLocation(meta.loc), usedIn: projectUsages(meta) };
+
+	if (source) {
+		return { source, usedIn: meta?.loc.file === source.file ? projectUsages(meta) : [] };
+	}
+
+	const usedIn = meta && isLibraryFile(meta.loc.file) ? projectUsages(meta) : [];
+	if (usedIn.length > 0) return { usedIn };
 
 	const inside = element.parentElement && leadLocation(locate(element.parentElement));
-	return inside ? { usedIn: [], inside } : { usedIn: [] };
+	return inside ? { usedIn, inside } : { usedIn };
 }
 
-/** The place to look first: a project file wherever there is one. */
+/** The place to look first. */
 export function leadLocation({ source, usedIn, inside }: Places): Location | undefined {
-	if (source && isLibraryFile(source.file) && usedIn.length > 0) {
-		const { file, line, column } = usedIn[0];
-		return { file, line, column };
-	}
-	return source ?? inside;
+	if (source || usedIn.length === 0) return source ?? inside;
+	const { file, line, column } = usedIn[0];
+	return { file, line, column };
 }
 
 function elementText(element: Element): string {
@@ -111,13 +127,13 @@ function noteSection(note: Note, index: number): string {
 	const usageLines = note.usedIn.map(
 		(usage) => `- Used in: \`<${usage.component}>\` at ${locationCode(usage)}`
 	);
-	const fromLibrary = note.source && isLibraryFile(note.source.file);
 
 	return [
 		`## ${index + 1}. ${heading}`,
 		body && `${body}\n`,
 		`- Element: \`<${note.tag}>\`${note.text && ` "${note.text}"`}`,
-		...(fromLibrary ? [...usageLines, sourceLine] : [sourceLine, ...usageLines]),
+		sourceLine,
+		...usageLines,
 		note.inside && `- Inside: ${locationCode(note.inside)}`,
 		`- Selector: \`${note.selector}\``,
 		`- Route: \`${note.route}\``

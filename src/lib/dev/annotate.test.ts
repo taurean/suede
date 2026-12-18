@@ -3,10 +3,21 @@ import { leadLocation, locate, toMarkdown, type Note } from './annotate';
 
 const LIBRARY_FILE = 'node_modules/.pnpm/some-ui@1.0.0/node_modules/some-ui/dist/label.svelte';
 
-type FakeElement = { __svelte_meta?: object | null; parentElement: Element | null };
-
-function fakeElement(fake: Partial<FakeElement>): Element {
-	return { parentElement: null, ...fake } as Element;
+/** An element as Svelte leaves it in dev: `stamp` is the source plugin's, `meta` is Svelte's. */
+function fakeElement({
+	stamp = null,
+	meta,
+	parent = null
+}: {
+	stamp?: string | null;
+	meta?: object | null;
+	parent?: Element | null;
+}): Element {
+	return {
+		getAttribute: (name: string) => (name === 'data-source' ? stamp : null),
+		__svelte_meta: meta,
+		parentElement: parent
+	} as unknown as Element;
 }
 
 function usedIn(file: string, line: number, componentTag: string, parent: object | null = null) {
@@ -24,17 +35,19 @@ const heading: Note = {
 };
 
 describe('locate', () => {
-	it('reports the column an editor shows, counting from 1', () => {
-		const element = fakeElement({
-			__svelte_meta: { parent: null, loc: { file: 'src/routes/+page.svelte', line: 4, column: 2 } }
-		});
+	it('names the file, line and column an element was written at', () => {
+		const element = fakeElement({ stamp: 'src/routes/(app)/[slug]/+page.svelte:4:3' });
 
-		expect(locate(element).source).toEqual({ file: 'src/routes/+page.svelte', line: 4, column: 3 });
+		expect(locate(element)).toEqual({
+			source: { file: 'src/routes/(app)/[slug]/+page.svelte', line: 4, column: 3 },
+			usedIn: []
+		});
 	});
 
 	it('names every project component around the element, nearest first', () => {
 		const element = fakeElement({
-			__svelte_meta: {
+			stamp: 'src/lib/Button.svelte:17:1',
+			meta: {
 				loc: { file: 'src/lib/Button.svelte', line: 17, column: 0 },
 				parent: usedIn('src/lib/Card.svelte', 5, 'Button', {
 					type: 'each',
@@ -57,30 +70,73 @@ describe('locate', () => {
 		]);
 	});
 
+	it('keeps the real line, and the usage, of an element Svelte gave the next one’s line', () => {
+		const element = fakeElement({
+			stamp: 'src/lib/Card.svelte:5:10',
+			meta: {
+				loc: { file: 'src/lib/Card.svelte', line: 6, column: 0 },
+				parent: usedIn('src/routes/+page.svelte', 8, 'Card')
+			}
+		});
+
+		expect(locate(element)).toEqual({
+			source: { file: 'src/lib/Card.svelte', line: 5, column: 10 },
+			usedIn: [{ component: 'Card', file: 'src/routes/+page.svelte', line: 8, column: 1 }]
+		});
+	});
+
+	it('leaves out the usage of an element Svelte took for one of another component', () => {
+		const element = fakeElement({
+			stamp: 'src/lib/Card.svelte:6:1',
+			meta: {
+				loc: { file: 'src/lib/Page.svelte', line: 11, column: 0 },
+				parent: usedIn('src/routes/+page.svelte', 4, 'Page')
+			}
+		});
+
+		expect(locate(element).usedIn).toEqual([]);
+	});
+
 	it('leads with the project file that uses a library component', () => {
 		const places = locate(
 			fakeElement({
-				__svelte_meta: {
+				meta: {
 					loc: { file: LIBRARY_FILE, line: 3, column: 0 },
 					parent: usedIn(LIBRARY_FILE, 2, 'Inner', usedIn('src/routes/+page.svelte', 12, 'Label'))
-				}
+				},
+				parent: fakeElement({ stamp: 'src/routes/+page.svelte:10:1' })
 			})
 		);
 
-		expect(leadLocation(places)).toMatchObject({ file: 'src/routes/+page.svelte', line: 12 });
+		expect(leadLocation(places)).toEqual({ file: 'src/routes/+page.svelte', line: 12, column: 1 });
+		expect(places.source).toBeUndefined();
 	});
 
 	it('names the nearest located ancestor of an element Svelte did not render', () => {
-		const section = fakeElement({
-			__svelte_meta: { parent: null, loc: { file: 'src/routes/+page.svelte', line: 6, column: 1 } }
-		});
-		const paragraph = fakeElement({ __svelte_meta: null, parentElement: section });
-		const places = locate(fakeElement({ parentElement: paragraph }));
+		const section = fakeElement({ stamp: 'src/routes/+page.svelte:6:2' });
+		const paragraph = fakeElement({ meta: null, parent: section });
+		const places = locate(fakeElement({ parent: paragraph }));
 
 		expect(places).toEqual({
 			usedIn: [],
 			inside: { file: 'src/routes/+page.svelte', line: 6, column: 2 }
 		});
+	});
+
+	it('does not repeat a project line that Svelte gave an element written elsewhere', () => {
+		const element = fakeElement({
+			meta: { loc: { file: 'src/routes/+page.svelte', line: 9, column: 0 }, parent: null },
+			parent: fakeElement({ stamp: 'src/routes/+page.svelte:6:2' })
+		});
+
+		expect(locate(element)).toEqual({
+			usedIn: [],
+			inside: { file: 'src/routes/+page.svelte', line: 6, column: 2 }
+		});
+	});
+
+	it("does not take the app's own data-source attribute for a location", () => {
+		expect(locate(fakeElement({ stamp: 'api:v1' }))).toEqual({ usedIn: [] });
 	});
 
 	it('has no location to give when nothing around the element has one', () => {
@@ -135,17 +191,17 @@ Locations are from when each note was written; lines may have moved since.
 		expect(markdown).not.toContain('Source');
 	});
 
-	it('puts the project file above the library path', () => {
+	it('gives only the usage of a library element', () => {
 		const markdown = toMarkdown([
 			{
 				...heading,
-				source: { file: LIBRARY_FILE, line: 3, column: 1 },
+				source: undefined,
 				usedIn: [{ component: 'Label', file: 'src/routes/+page.svelte', line: 12, column: 1 }]
 			}
 		]);
 
 		expect(markdown).toContain(
-			`- Used in: \`<Label>\` at \`src/routes/+page.svelte:12:1\`\n- Source: \`${LIBRARY_FILE}:3:1\``
+			'"suede"\n- Used in: `<Label>` at `src/routes/+page.svelte:12:1`\n- Selector:'
 		);
 	});
 
