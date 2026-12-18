@@ -48,13 +48,15 @@ The dev server prints its URL, `http://localhost:5173` by default.
 ## Annotate
 
 In `pnpm dev`, a toolbar in the corner of every page lets you point at elements, write a note on
-each, and copy the notes as markdown that tells a coding agent where each element's code is.
-Nothing of it ships in a build.
+each, and copy the notes as markdown that tells a coding agent where each element's code is. To
+know that, a Vite plugin adds a `data-source` attribute to every element in `src/`, in dev only.
+Nothing of either ships in a build.
 
 Press **Alt+Shift+A** or the Annotate button to turn it on and off. While it is on, click an
 element, or move with the arrow keys and press Enter. Notes last until you close the tab.
 
-To remove it, delete `src/lib/dev/` and the `onMount` block in `src/routes/+layout.svelte`.
+To remove it, delete `src/lib/dev/`, the `onMount` block in `src/routes/+layout.svelte` and
+`annotateSource()` in `vite.config.ts`.
 
 ## D1 setup
 
