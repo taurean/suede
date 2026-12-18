@@ -16,8 +16,8 @@ export type Note = ElementDetails & { note: string; route: string };
  * Undocumented, and set by Svelte in dev only. Nothing outside `locate` reads it.
  *
  * On a server-rendered page, an element that follows a component may have none, or have what
- * was meant for a later element, written in the same file or in one that uses it. So `loc` is
- * no location to print, but `parent` is right for any element in `loc.file`.
+ * was meant for a later element. So `loc` is no location to print, and `parent` may lack the
+ * nearest components unless `loc` is on the element's own line.
  */
 type SvelteMeta = { loc: Location; parent: SvelteBlock | null };
 
@@ -54,7 +54,8 @@ export function locate(element: Element): Places {
 	const meta = (element as { __svelte_meta?: SvelteMeta | null }).__svelte_meta;
 
 	if (source) {
-		return { source, usedIn: meta?.loc.file === source.file ? projectUsages(meta) : [] };
+		const isOwn = meta?.loc.file === source.file && meta.loc.line === source.line;
+		return { source, usedIn: isOwn ? projectUsages(meta) : [] };
 	}
 
 	const usedIn = meta && isLibraryFile(meta.loc.file) ? projectUsages(meta) : [];

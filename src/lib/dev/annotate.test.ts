@@ -70,31 +70,22 @@ describe('locate', () => {
 		]);
 	});
 
-	it('keeps the real line, and the usage, of an element Svelte gave the next one’s line', () => {
+	it.each([
+		['the same file', 'src/lib/Card.svelte'],
+		['a file that uses it', 'src/lib/Page.svelte']
+	])('leaves out the usage of an element Svelte took for another one in %s', (_, file) => {
 		const element = fakeElement({
 			stamp: 'src/lib/Card.svelte:5:10',
 			meta: {
-				loc: { file: 'src/lib/Card.svelte', line: 6, column: 0 },
-				parent: usedIn('src/routes/+page.svelte', 8, 'Card')
+				loc: { file, line: 11, column: 0 },
+				parent: usedIn('src/routes/+page.svelte', 4, 'Page')
 			}
 		});
 
 		expect(locate(element)).toEqual({
 			source: { file: 'src/lib/Card.svelte', line: 5, column: 10 },
-			usedIn: [{ component: 'Card', file: 'src/routes/+page.svelte', line: 8, column: 1 }]
+			usedIn: []
 		});
-	});
-
-	it('leaves out the usage of an element Svelte took for one of another component', () => {
-		const element = fakeElement({
-			stamp: 'src/lib/Card.svelte:6:1',
-			meta: {
-				loc: { file: 'src/lib/Page.svelte', line: 11, column: 0 },
-				parent: usedIn('src/routes/+page.svelte', 4, 'Page')
-			}
-		});
-
-		expect(locate(element).usedIn).toEqual([]);
 	});
 
 	it('leads with the project file that uses a library component', () => {
