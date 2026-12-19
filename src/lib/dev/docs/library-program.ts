@@ -17,11 +17,15 @@ export const sourceName = (script: string) =>
 function readCompilerOptions(root: string): ts.CompilerOptions {
 	const file = join(root, 'tsconfig.json');
 	const { config, error } = ts.readConfigFile(file, ts.sys.readFile);
-	if (error) {
-		const reason = ts.flattenDiagnosticMessageText(error.messageText, ' ');
-		throw new Error(`The docs could not read ${file}: ${reason}`);
+	if (error) throw unreadable(error);
+	const { options, errors } = ts.parseJsonConfigFileContent(config, ts.sys, root);
+	if (errors.length > 0) throw unreadable(errors[0]);
+	return options;
+
+	function unreadable({ messageText }: ts.Diagnostic) {
+		const reason = ts.flattenDiagnosticMessageText(messageText, ' ');
+		return new Error(`The docs could not read ${file}: ${reason}`);
 	}
-	return ts.parseJsonConfigFileContent(config, ts.sys, root).options;
 }
 
 /**

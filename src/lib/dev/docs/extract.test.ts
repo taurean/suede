@@ -1,5 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { createExtractor } from './extract';
 import type { ModuleDocs } from './model';
 
@@ -20,6 +21,10 @@ function project(sources: Record<string, string>) {
 		save(path: string, source: string) {
 			files.set(join(LIBRARY, path), source);
 			extractor.changed(join(LIBRARY, path));
+		},
+		/** Deletes a file that the watcher has not reported yet. */
+		removeUnnoticed(path: string) {
+			files.delete(join(LIBRARY, path));
 		},
 		remove(path: string) {
 			files.delete(join(LIBRARY, path));
@@ -60,6 +65,8 @@ describe('modules', () => {
 			throw new Error('imported');
 		`,
 		'mail.server.ts': 'export const from = "a";',
+		'server.ts': 'export const port = 1;',
+		'observer.ts': 'export const seen = 1;',
 		'dev/tool.ts': 'export const tool = 1;',
 		'ui/Card.svelte': '<p>Card</p>',
 		'ui/Card.example.svelte': '<p>Example</p>',
@@ -69,6 +76,8 @@ describe('modules', () => {
 	it('are the files that export something, without tests, examples, ambient types or dev tools', () => {
 		expect(modules().map(({ path }) => path)).toEqual([
 			'mail.server.ts',
+			'observer.ts',
+			'server.ts',
 			'server/secrets.ts',
 			'ui/Card.svelte',
 			'ui/Card.svelte.ts',
@@ -79,7 +88,11 @@ describe('modules', () => {
 	it('are server-only by directory or file name, as in SvelteKit', () => {
 		const serverOnly = modules().filter(({ isServerOnly }) => isServerOnly);
 
-		expect(serverOnly.map(({ path }) => path)).toEqual(['mail.server.ts', 'server/secrets.ts']);
+		expect(serverOnly.map(({ path }) => path)).toEqual([
+			'mail.server.ts',
+			'server.ts',
+			'server/secrets.ts'
+		]);
 	});
 
 	it('are documented without being run', () => {
@@ -554,7 +567,7 @@ describe('changes', () => {
 </script>
 
 <p>{size}</p>`;
-	const { modules, page, save, remove } = project({
+	const { modules, page, save, remove, removeUnnoticed } = project({
 		'index.ts': "export * from './slug';",
 		'Card.svelte': CARD,
 		'ok.ts': 'export const ok = 1;'
@@ -573,6 +586,16 @@ describe('changes', () => {
 
 		remove('slug.ts');
 		expect(modules().map(({ path }) => path)).not.toContain('slug.ts');
+	});
+
+	it('leave out a file deleted before its change is reported', () => {
+		save('old.ts', 'export const old = 1;');
+		modules();
+		save('new.ts', 'export const fresh = 1;');
+		removeUnnoticed('old.ts');
+		removeUnnoticed('new.ts');
+
+		expect(modules().map(({ path }) => path)).toEqual(['Card.svelte', 'index.ts', 'ok.ts']);
 	});
 
 	it('say where a half-typed component has its syntax error, and recover', () => {
@@ -596,5 +619,28 @@ describe('changes', () => {
 		save('broken.ts', 'const a = 1;\nexport functio');
 
 		expect(page('broken.ts').syntaxError).toMatchObject({ line: 2 });
+	});
+});
+
+describe('a tsconfig.json that extends a missing file', () => {
+	it('is an error that names both files, not docs full of `any`', () => {
+		mkdirSync('.svelte-kit', { recursive: true });
+		const root = mkdtempSync(join(process.cwd(), '.svelte-kit/docs-'));
+		onTestFinished(() => rmSync(root, { recursive: true }));
+		writeFileSync(join(root, 'tsconfig.json'), '{ "extends": "./missing.json" }');
+
+		expect(() => createExtractor(root, { list: () => [], read: () => undefined })).toThrow(
+			/tsconfig\.json.*missing\.json/
+		);
+	});
+});
+
+describe('a default-exported class without a name', () => {
+	it('is defined by its own first line, not the text before it', () => {
+		const { page } = project({
+			'anonymous.ts': "import { tick } from 'svelte';\nexport default class {\n\twait = tick;\n}"
+		});
+
+		expect(entry(page('anonymous.ts'), 'default').definition).toBe('export default class');
 	});
 });

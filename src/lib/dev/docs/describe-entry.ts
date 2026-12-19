@@ -205,7 +205,9 @@ function definitionOf(symbol: ts.Symbol): string | undefined {
 	const definitions = (symbol.declarations ?? []).flatMap((node) => {
 		if (ts.isClassDeclaration(node)) {
 			const heritage = node.heritageClauses?.at(-1) ?? node.typeParameters?.at(-1) ?? node.name;
-			const bodyStart = node.getSourceFile().text.indexOf('{', heritage?.getEnd());
+			const bodyStart = node
+				.getSourceFile()
+				.text.indexOf('{', heritage?.getEnd() ?? node.getStart());
 			return [writtenSource(node, bodyStart)];
 		}
 		const isType =
