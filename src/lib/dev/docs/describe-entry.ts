@@ -144,51 +144,41 @@ function writtenSource(node: ts.Node, end = node.getEnd()): string {
 	return text.slice(start, end).trimEnd().replaceAll(`\n${indentation}`, '\n');
 }
 
-function isPublic(symbol: ts.Symbol): boolean {
-	return (symbol.declarations ?? []).every(
-		(node) =>
-			!(
-				ts.getCombinedModifierFlags(node) &
-				(ts.ModifierFlags.Private | ts.ModifierFlags.Protected)
-			) && !(ts.isClassElement(node) && node.name && ts.isPrivateIdentifier(node.name))
-	);
+function isPublic(node: ts.Declaration): boolean {
+	const hidden = ts.ModifierFlags.Private | ts.ModifierFlags.Protected;
+	const isPrivateName = ts.isClassElement(node) && node.name && ts.isPrivateIdentifier(node.name);
+	return !(ts.getCombinedModifierFlags(node) & hidden) && !isPrivateName;
 }
 
 function describeMembers(checker: ts.TypeChecker, symbol: ts.Symbol, at: ts.Node): Entry[] {
-	const constructors = checker
+	const constructorName = `new ${symbol.name}`;
+	const signatures = checker
 		.getTypeOfSymbolAtLocation(symbol, at)
 		.getConstructSignatures()
-		.filter(
-			({ declaration }) =>
-				!declaration ||
-				!(
-					ts.getCombinedModifierFlags(declaration) &
-					(ts.ModifierFlags.Private | ts.ModifierFlags.Protected)
-				)
-		);
-	const constructorName = `new ${symbol.name}`;
+		// A class without a constructor has a signature with no declaration of its own.
+		.filter(({ declaration }) => !declaration || isPublic(declaration))
+		.map((signature) => describeSignature(checker, constructorName, signature, signature, at));
 	const construct: Entry = {
 		name: constructorName,
 		label: 'constructor',
 		description: '',
-		signatures: constructors.map((signature) =>
-			describeSignature(checker, constructorName, signature, signature, at)
-		),
+		signatures,
 		members: [],
 		examples: []
 	};
+
+	const { ClassMember, Method, Prototype } = ts.SymbolFlags;
 	const membersOf = (table: ts.SymbolTable | undefined, prefix = '') =>
 		[...(table?.values() ?? [])]
-			.filter(({ flags }) => flags & (ts.SymbolFlags.ClassMember & ~ts.SymbolFlags.Prototype))
-			.filter((member) => !(member.flags & ts.SymbolFlags.Prototype) && isPublic(member))
-			.map((member) => {
-				const described = describeEntry(checker, member, member.name, at);
-				const label = member.flags & ts.SymbolFlags.Method ? 'method' : 'property';
-				return { ...described, label: prefix + label };
-			});
+			.filter(({ flags }) => flags & ClassMember && !(flags & Prototype))
+			.filter(({ declarations }) => declarations?.every(isPublic))
+			.map((member) => ({
+				...describeEntry(checker, member, member.name, at),
+				label: prefix + (member.flags & Method ? 'method' : 'property')
+			}));
 
 	return [
-		...(constructors.length > 0 ? [construct] : []),
+		...(signatures.length > 0 ? [construct] : []),
 		...membersOf(symbol.members),
 		...membersOf(symbol.exports, 'static ')
 	];
