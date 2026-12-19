@@ -1,4 +1,4 @@
-import type { DocsPage } from './model';
+import type { DocsPage } from './model.ts';
 
 export const DOCS_URL = '/dev/docs';
 

@@ -19,7 +19,7 @@ function destructuredProps(declaration: ts.VariableDeclaration): Map<string, Des
 	return new Map(
 		declaration.name.elements
 			.filter(({ dotDotDotToken }) => !dotDotDotToken)
-			.map(({ propertyName, name, initializer }) => {
+			.map(({ propertyName, name, initializer }): [string, Destructured] => {
 				const key = propertyName ?? name;
 				const prop = ts.isStringLiteralLike(key) ? key.text : key.getText();
 				if (!isBindable(initializer)) {
@@ -117,17 +117,22 @@ export function describeProps(script: ts.SourceFile, context: Context): PropsDoc
 	const own = [...declared].filter(([, symbols]) => !isInherited(symbols)).map(([name]) => name);
 	const listed = new Set([...destructured.keys(), ...own]);
 
+	const isOptional = ({ flags }: ts.Symbol) => Boolean(flags & ts.SymbolFlags.Optional);
 	const writtenType = (symbol: ts.Symbol): string => {
 		const annotation = symbol.declarations?.find(ts.isPropertySignature)?.type;
 		const isOwnGeneric = annotation?.getSourceFile() === script && mentions(annotation, generics);
 		return isOwnGeneric
 			? annotation.getText()
-			: typeText(checker, checker.getTypeOfSymbolAtLocation(symbol, script), script);
+			: typeText(
+					checker,
+					checker.getTypeOfSymbolAtLocation(symbol, script),
+					script,
+					isOptional(symbol)
+				);
 	};
 
 	const props = Array.from(listed, (name): Prop => {
 		const symbols = declared.get(name) ?? [];
-		const isOptional = ({ flags }: ts.Symbol) => Boolean(flags & ts.SymbolFlags.Optional);
 		return {
 			name,
 			type: [...new Set(symbols.map(writtenType))].join(' | ') || 'any',

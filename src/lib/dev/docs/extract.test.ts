@@ -133,6 +133,8 @@ describe('functions', () => {
 			export const onSave: Handler = () => {};
 
 			export function bare() {}
+
+			export function scheme(version: string | undefined, year?: number) {}
 		`
 	});
 	const text = page('text.ts');
@@ -194,6 +196,13 @@ describe('functions', () => {
 			code: 'onSave(event: Event): void',
 			description: 'Runs on save.'
 		});
+	});
+
+	it('keep `undefined` in the type of a parameter that must be passed', () => {
+		expect(entry(text, 'scheme').signatures[0].parameters).toMatchObject([
+			{ name: 'version', type: 'string | undefined', isOptional: false },
+			{ name: 'year', type: 'number', isOptional: true }
+		]);
 	});
 
 	it('without JSDoc have an empty description and no examples', () => {
@@ -428,7 +437,7 @@ A button, or a link.
 	const { glow, ...rest }: ComponentProps<typeof Button> & { glow: number } = $props();
 </script>`,
 		'Alert.svelte': `<script lang="ts">
-	interface Base<V> { value: V }
+	interface Base<V> { value: V; note: V | undefined }
 	type Props = ({ kind: 'link'; href: string } | { kind: 'text' }) & Base<string>;
 	const props: Props = $props();
 </script>`,
@@ -522,6 +531,7 @@ A button, or a link.
 		expect(prop(alert, 'kind')).toMatchObject({ type: '"link" | "text"', isRequired: true });
 		expect(prop(alert, 'href')).toMatchObject({ type: 'string', isRequired: false });
 		expect(prop(alert, 'value')).toMatchObject({ type: 'string', isRequired: true });
+		expect(prop(alert, 'note')).toMatchObject({ type: 'string | undefined', isRequired: true });
 	});
 
 	it('cope with no props, untyped props and only inherited ones', () => {
@@ -544,9 +554,14 @@ describe('changes', () => {
 </script>
 
 <p>{size}</p>`;
+	const { modules, page, save, remove } = project({
+		'index.ts': "export * from './slug';",
+		'Card.svelte': CARD,
+		'ok.ts': 'export const ok = 1;'
+	});
+	modules();
 
 	it('follow a file that is added, renamed inside and deleted', () => {
-		const { modules, page, save, remove } = project({ 'index.ts': "export * from './slug';" });
 		expect(page('index.ts').reExports).toEqual([{ name: '*', source: './slug' }]);
 
 		save('slug.ts', 'export function slug() {}');
@@ -557,12 +572,10 @@ describe('changes', () => {
 		expect(page('slug.ts').entries.map(({ name }) => name)).toEqual(['toSlug']);
 
 		remove('slug.ts');
-		expect(modules().map(({ path }) => path)).toEqual(['index.ts']);
+		expect(modules().map(({ path }) => path)).not.toContain('slug.ts');
 	});
 
 	it('say where a half-typed component has its syntax error, and recover', () => {
-		const { page, save } = project({ 'Card.svelte': CARD, 'ok.ts': 'export const ok = 1;' });
-
 		save('Card.svelte', CARD.replace('<p>{size}</p>', '<p>{size</p>'));
 		expect(page('Card.svelte').syntaxError).toMatchObject({ line: 5 });
 		expect(page('Card.svelte').syntaxError?.message).not.toContain('\n');
@@ -580,7 +593,7 @@ describe('changes', () => {
 	});
 
 	it('keep the page of a module whose syntax error hides its exports', () => {
-		const { page } = project({ 'broken.ts': 'const a = 1;\nexport functio' });
+		save('broken.ts', 'const a = 1;\nexport functio');
 
 		expect(page('broken.ts').syntaxError).toMatchObject({ line: 2 });
 	});

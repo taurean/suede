@@ -6,12 +6,19 @@ type Documented = Pick<ts.Symbol, 'getDocumentationComment' | 'getJsDocTags'>;
 const FORMAT =
 	ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope;
 
-/** A type as text. Leaves out `undefined`, which an optional parameter or prop always allows. */
-export function typeText(checker: ts.TypeChecker, type: ts.Type, at: ts.Node): string {
-	if (!type.isUnion()) return checker.typeToString(type, at, FORMAT);
+/** A type as text. One that is optional can be left out, so its `undefined` says nothing. */
+export function typeText(
+	checker: ts.TypeChecker,
+	type: ts.Type,
+	at: ts.Node,
+	isOptional: boolean
+): string {
+	const text = checker.typeToString(type, at, FORMAT);
+	if (!isOptional || !type.isUnion()) return text;
 	const defined = type.types.filter(({ flags }) => !(flags & ts.TypeFlags.Undefined));
+	// Alone, a function type needs no parentheses.
 	if (defined.length === 1) return checker.typeToString(defined[0], at, FORMAT);
-	return checker.typeToString(type, at, FORMAT).replace(/ \| undefined$/, '');
+	return text.replace(/ \| undefined$/, '');
 }
 
 /** JSDoc text. `{@link Name}` becomes its name. */
@@ -63,12 +70,14 @@ function describeParameters(
 			(propertyName ?? name).getText()
 		);
 
+		const isOptional = written ? checker.isOptionalParameter(written) : false;
+
 		const parameter: Parameter = {
 			name: propertyNames
 				? `{ ${propertyNames.join(', ')} }`
 				: `${written?.dotDotDotToken ? '...' : ''}${symbol.name}`,
-			type: typeText(checker, type, at),
-			isOptional: written ? checker.isOptionalParameter(written) : false,
+			type: typeText(checker, type, at, isOptional),
+			isOptional,
 			defaultValue: written?.initializer?.getText(),
 			// The name in the JSDoc of a destructured parameter is the author's own, so go by order.
 			description:
@@ -90,11 +99,13 @@ function describeParameters(
 			const defaultValue = pattern
 				?.find((element) => (element.propertyName ?? element.name).getText() === name)
 				?.initializer?.getText();
+			const isOptional = Boolean(property.flags & ts.SymbolFlags.Optional);
+			const propertyType = checker.getTypeOfSymbolAtLocation(property, at);
 			return [
 				{
 					name: propertyNames ? name : `${symbol.name}.${name}`,
-					type: typeText(checker, checker.getTypeOfSymbolAtLocation(property, at), at),
-					isOptional: Boolean(property.flags & ts.SymbolFlags.Optional),
+					type: typeText(checker, propertyType, at, isOptional),
+					isOptional,
 					defaultValue,
 					description: propertyDocs.get(name) ?? describeDocs(checker, property).description
 				}

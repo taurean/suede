@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { styleText } from 'node:util';
 import type { Plugin, ViteDevServer } from 'vite';
-import type { createExtractor } from './extract';
-import type { DocsPage } from './model';
+import type { createExtractor } from './extract.ts';
+import type { DocsPage } from './model.ts';
 import { CHANGE_EVENT, DOCS_URL, shellOf } from './shell.ts';
 
 type Extractor = ReturnType<typeof createExtractor>;
