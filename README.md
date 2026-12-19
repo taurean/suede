@@ -45,6 +45,19 @@ The dev server prints its URL, `http://localhost:5173` by default.
 `worker-configuration.d.ts` is generated and gitignored. `build` and `check` create it; run
 `pnpm gen` before anything else that type-checks.
 
+## Annotate
+
+In `pnpm dev`, a toolbar in the corner of every page lets you point at elements, write a note on
+each, and copy the notes as markdown that tells a coding agent where each element's code is. To
+know that, a Vite plugin adds a `data-source` attribute to every element in `src/`, in dev only.
+Nothing of either ships in a build.
+
+Press **Alt+Shift+A** or the Annotate button to turn it on and off. While it is on, click an
+element, or move with the arrow keys and press Enter. Notes last until you close the tab.
+
+To remove it, delete `src/lib/dev/`, the `onMount` block in `src/routes/+layout.svelte` and
+`annotateSource()` in `vite.config.ts`.
+
 ## D1 setup
 
 The template has no database yet. To add one:

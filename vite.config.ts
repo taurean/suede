@@ -2,9 +2,11 @@ import adapter from '@sveltejs/adapter-cloudflare';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { annotateSource } from './src/lib/dev/source-plugin.ts';
 
 export default defineConfig({
 	plugins: [
+		annotateSource(),
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
