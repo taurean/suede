@@ -1,4 +1,4 @@
-export type Block =
+type Block =
 	| { kind: 'paragraph'; text: string }
 	| { kind: 'list'; items: string[] }
 	| { kind: 'code'; text: string };
