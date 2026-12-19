@@ -1,8 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
+import '../../../app.css';
 import Docs from './Docs.svelte';
-import type { ComponentDocs, Entry, ModuleDocs } from './model';
+import { showDocs } from './live-docs.svelte';
+import type { ComponentDocs, DocsPage, Entry, ModuleDocs } from './model';
+import { shellOf } from './shell';
 
 const SLUG: Entry = {
 	name: 'slug',
@@ -183,5 +186,109 @@ describe('docs for a path with nothing', () => {
 		await expect
 			.element(page.getByRole('link', { name: 'All docs' }))
 			.toHaveAttribute('href', '/dev/docs');
+	});
+});
+
+describe('wide signatures and tables', () => {
+	const WIDE: Entry = {
+		...SLUG,
+		signatures: [
+			{
+				...SLUG.signatures[0],
+				code: `slug(${'text: Record<string, string>, '.repeat(8)}): string`,
+				parameters: [
+					{
+						name: 'aParameterWithAVeryLongName',
+						type: 'Record<string, Record<string, string>>',
+						isOptional: true,
+						defaultValue: '{ separator: {} }',
+						description: 'What to make a slug of.'
+					}
+				]
+			}
+		]
+	};
+
+	const box = (name: RegExp) => page.getByRole('region', { name });
+
+	afterEach(() => page.viewport(414, 896));
+
+	it('scroll in their own box at 320px, by keyboard too, and the page does not', async () => {
+		await page.viewport(320, 700);
+		showModule({ entries: [WIDE] });
+
+		await expect.element(box(/^Signature of slug/)).toHaveAttribute('tabindex', '0');
+		await expect.element(box(/^Parameters of slug/)).toHaveAttribute('tabindex', '0');
+		expect(document.documentElement.scrollWidth).toBe(320);
+
+		const table = box(/^Parameters of slug/).element();
+		(table as HTMLElement).focus();
+		await userEvent.keyboard('{ArrowRight}');
+		await expect.poll(() => table.scrollLeft).toBeGreaterThan(0);
+	});
+
+	it('are no keyboard stop where they fit', async () => {
+		await page.viewport(1200, 700);
+		showModule({ entries: [SLUG] });
+
+		await expect.element(page.getByRole('table')).toBeVisible();
+		expect(document.querySelectorAll('[tabindex]')).toHaveLength(0);
+	});
+});
+
+describe('an open docs page', () => {
+	const typed = (type: string): DocsPage => ({
+		kind: 'module',
+		docs: {
+			path: 'text.ts',
+			isServerOnly: false,
+			entries: [{ ...SLUG, signatures: [], label: 'constant', type }],
+			reExports: []
+		}
+	});
+
+	function open(first: DocsPage) {
+		const target = document.body.appendChild(document.createElement('div'));
+		// Taller than any window, so that there is something to scroll.
+		target.style.minHeight = '300vh';
+		onTestFinished(() => {
+			target.remove();
+		});
+		return showDocs(target, first);
+	}
+
+	it('shows the new docs after a change, and stays where it was scrolled to', async () => {
+		const request = vi
+			.spyOn(window, 'fetch')
+			.mockResolvedValue(new Response(shellOf(typed('"</script>"'))));
+		const refresh = open(typed('number'));
+		await expect.element(page.getByText('slug: number')).toBeInTheDocument();
+		window.scrollTo(0, 120);
+
+		await refresh();
+
+		await expect.element(page.getByText('slug: "</script>"')).toBeInTheDocument();
+		await expect.element(page.getByText('slug: number')).not.toBeInTheDocument();
+		expect(request).toHaveBeenCalledWith(location.href);
+		expect(window.scrollY).toBe(120);
+	});
+
+	it('shows the last of two quick changes, whichever answer comes first', async () => {
+		const answers: ((page: DocsPage) => void)[] = [];
+		vi.spyOn(window, 'fetch').mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					answers.push((page) => resolve(new Response(shellOf(page))));
+				})
+		);
+		const refresh = open(typed('number'));
+		const both = Promise.all([refresh(), refresh()]);
+
+		answers[1](typed('newest'));
+		await expect.element(page.getByText('slug: newest')).toBeInTheDocument();
+		answers[0](typed('older'));
+		await both;
+
+		await expect.element(page.getByText('slug: newest')).toBeInTheDocument();
 	});
 });
