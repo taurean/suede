@@ -24,7 +24,7 @@ export function shellOf(page: DocsPage): string {
 	</head>
 	<body>
 		<script id="${DATA_ID}" type="application/json">${data}</script>
-		<script type="module" src="/src/lib/dev/docs/client.svelte.ts"></script>
+		<script type="module" src="/src/lib/dev/docs/client.ts"></script>
 	</body>
 </html>
 `;

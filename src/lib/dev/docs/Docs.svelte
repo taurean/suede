@@ -1,6 +1,6 @@
 <!--
 @component
-Dev-only. A page of the docs at `/dev/docs`. `client.svelte.ts` gives it new data on every change.
+Dev-only. A page of the docs at `/dev/docs`. `live-docs.svelte.ts` gives it new data on every change.
 -->
 <script lang="ts">
 	import DocsLink from './DocsLink.svelte';
