@@ -55,8 +55,22 @@ Nothing of either ships in a build.
 Press **Alt+Shift+A** or the Annotate button to turn it on and off. While it is on, click an
 element, or move with the arrow keys and press Enter. Notes last until you close the tab.
 
-To remove it, delete `src/lib/dev/`, the `onMount` block in `src/routes/+layout.svelte` and
-`annotateSource()` in `vite.config.ts`.
+To remove it, delete everything in `src/lib/dev/` except `docs/`, the `onMount` block in
+`src/routes/+layout.svelte`, and `annotateSource()` and its import in `vite.config.ts`.
+
+## Docs
+
+`pnpm dev` also prints a Docs URL, `http://localhost:5173/dev/docs` by default. It documents
+every component, function, type and constant that `src/lib` exports, read from the source: types,
+JSDoc, `@component` comments and props. A new export appears by itself, and an open page follows
+each save. Nothing of it ships in a build.
+
+To show a component live on its page, add `Name.example.svelte` beside `Name.svelte`: a component
+that uses it, such as `src/lib/components/ui/SuedeButton.example.svelte`. Examples run outside
+SvelteKit, so `$app/state` is empty in them.
+
+To remove it, delete `src/lib/dev/docs/`, every `*.example.svelte`, and `devDocs()` and its import
+in `vite.config.ts`.
 
 ## D1 setup
 
