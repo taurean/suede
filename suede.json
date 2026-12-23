@@ -31,5 +31,6 @@
 	"allowed_hosts": [],
 	"ci_trusted": true,
 	"standard_automerge_since": "2026-12-17",
+	"deploys_on_merge": false,
 	"cloud": false
 }
