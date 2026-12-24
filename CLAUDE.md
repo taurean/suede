@@ -15,8 +15,9 @@
 ## Tests
 
 - `*.svelte.test.ts` files run in the `client` Vitest project, in headless Chromium.
-  Chromium cannot launch in the agent sandbox, so `test_all` runs that project only when
-  `GITHUB_ACTIONS=true`. CI is where component tests pass or fail.
+  In the agent sandbox Chromium launches only with `--single-process`, and Vitest cannot open a
+  page in it then, so `test_all` runs that project only when `CI=true`, which GitHub and Tangled
+  both set. CI is where component tests pass or fail.
 - Other `*.test.ts` files run in the `server` project. It has no tests yet, which is why
   its commands pass `--passWithNoTests`.
 - `vite dev` and Vitest in a worktree under `.claude/worktrees/` fail with `Tsconfig not found`
