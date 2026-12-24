@@ -1,6 +1,6 @@
 <img width="400px" alt="suede logo" src="./static/suede-padding.png" />
 
-# Suede
+# suede-template
 
 A SvelteKit starter for full-stack apps on Cloudflare.
 

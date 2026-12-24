@@ -1,5 +1,5 @@
 {
-	"project": "suede",
+	"project": "suede-template",
 	"protected_branches": ["main"],
 	"commands": {
 		"lint_file": "node_modules/.bin/prettier --check {file} && node_modules/.bin/eslint {file}",
