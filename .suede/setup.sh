@@ -1,8 +1,17 @@
 #!/bin/sh
-# Prepares a clean ubuntu-latest runner for suede-ci: Node 24.x, the pnpm that
-# package.json#packageManager names, the locked dependencies, and the headless
-# Chromium that the client Vitest project launches.
+# Prepares a clean runner for suede-ci, ubuntu-latest on GitHub or almalinux10
+# on Tangled: Node 24.x, the pnpm that package.json#packageManager names, the
+# locked dependencies, and the headless Chromium that the client Vitest project
+# launches.
 set -eu
+
+# almalinux10 lacks the libraries Chromium links to, and Playwright's
+# --with-deps knows only apt. The tests measure text, so they need a font too.
+if command -v dnf > /dev/null; then
+    sudo -n dnf install -y -q --setopt=install_weak_deps=False \
+        alsa-lib at-spi2-atk libXcomposite libXdamage libXrandr libxkbcommon \
+        mesa-libgbm nss fontconfig dejavu-sans-fonts
+fi
 
 NODE_VERSION=24.22.0
 PNPM_VERSION=10.6.0
